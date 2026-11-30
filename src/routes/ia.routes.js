@@ -2,6 +2,7 @@
 const router = require('express').Router();
 const { z } = require('zod');
 const svc = require('../services/ia.service');
+const conversas = require('../services/ia-conversas.service');
 const relatorios = require('../services/relatorios.service');
 const validate = require('../middleware/validate');
 const requireRole = require('../middleware/requireRole');
@@ -101,7 +102,10 @@ router.post('/precificar', validate({ body: precificarBody }),
 // mensagem tem que ser do usuário (exigência da API do Claude).
 // O consultor consulta os dados da oficina por ferramentas (só leitura) e
 // devolve `propostas` (WhatsApp/follow-up) que o usuário confirma na tela.
+// Pergunta e resposta ficam gravadas no histórico (ia_conversas): sem
+// `conversa_id` abre uma conversa nova, e o id volta na resposta.
 const conversarBody = z.object({
+  conversa_id: z.string().uuid().optional(),
   mensagens: z.array(z.object({
     role: z.enum(['user', 'assistant']),
     content: z.string().min(1).max(4000),
@@ -111,8 +115,35 @@ const conversarBody = z.object({
 
 router.post('/conversar', validate({ body: conversarBody }),
   h(async (req, res) => {
+    const { conversa_id: conversaId, mensagens } = req.body;
+    // Confere o dono antes de gastar a chamada da IA.
+    if (conversaId) await conversas.exigirDono(conversaId, req.user.id);
     const painel = await relatorios.painelMes({});
-    res.json(await svc.conversar(req.body, painel));
+    const r = await svc.conversar({ mensagens }, painel);
+    let conversa = null;
+    try {
+      conversa = await conversas.registrar({
+        conversaId, usuarioId: req.user.id, pergunta: mensagens.at(-1).content, resposta: r,
+      });
+    } catch (err) {
+      // A resposta já foi paga e vale mais que o histórico: entrega assim mesmo.
+      console.error('[ia] falha ao gravar a conversa:', err.message);
+    }
+    res.json({ ...r, conversa_id: conversa?.id || null, titulo: conversa?.titulo || null });
+  }));
+
+// --- Histórico das conversas (só as do próprio usuário) ---
+const idParams = z.object({ id: z.string().uuid() });
+
+router.get('/conversas', h(async (req, res) => res.json(await conversas.listar(req.user.id))));
+
+router.get('/conversas/:id', validate({ params: idParams }),
+  h(async (req, res) => res.json(await conversas.obter(req.params.id, req.user.id))));
+
+router.delete('/conversas/:id', validate({ params: idParams }),
+  h(async (req, res) => {
+    await conversas.apagar(req.params.id, req.user.id);
+    res.status(204).end();
   }));
 
 module.exports = router;

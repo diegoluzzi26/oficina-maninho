@@ -145,15 +145,89 @@ function CartaoFollowup({ proposta }) {
   );
 }
 
+// ------------------ Histórico de conversas ------------------
+function dataCurta(iso) {
+  const d = new Date(iso);
+  const hoje = new Date();
+  if (d.toDateString() === hoje.toDateString()) {
+    return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
+
+function ListaConversas({ conversas, atualId, onAbrir, onApagar, carregando }) {
+  if (carregando) return <div className="flex justify-center p-4"><Spinner className="h-4 w-4" /></div>;
+  if (!conversas.length) {
+    return <p className="p-3 text-xs text-slate-500">Suas perguntas ficam salvas aqui.</p>;
+  }
+  return (
+    <ul className="divide-y divide-slate-100">
+      {conversas.map((c) => (
+        <li key={c.id} className={`group flex items-start gap-1 ${c.id === atualId ? 'bg-maninho-50' : 'hover:bg-slate-50'}`}>
+          <button type="button" className="min-w-0 flex-1 px-3 py-2 text-left" onClick={() => onAbrir(c.id)}>
+            <p className="truncate text-sm text-slate-800" title={c.titulo}>{c.titulo}</p>
+            <p className="text-[11px] text-slate-500">
+              {dataCurta(c.atualizado_em)} · {c.qtd_perguntas} {c.qtd_perguntas === 1 ? 'pergunta' : 'perguntas'}
+            </p>
+          </button>
+          <button type="button" aria-label={`Apagar conversa: ${c.titulo}`} title="Apagar conversa"
+            className="mr-1 mt-1.5 rounded px-1.5 py-0.5 text-xs text-slate-400 hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+            onClick={() => onApagar(c)}>
+            ✕
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // ------------------ Consultor (chat) ------------------
 function Consultor() {
   const [mensagens, setMensagens] = useState([]);
+  const [conversaId, setConversaId] = useState(null);
+  const [conversas, setConversas] = useState([]);
+  const [carregandoLista, setCarregandoLista] = useState(true);
+  const [abrindo, setAbrindo] = useState(false);
+  const [verHistorico, setVerHistorico] = useState(false); // só no celular
   const [texto, setTexto] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
   const fimRef = useRef(null);
 
   useEffect(() => { fimRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [mensagens, carregando]);
+
+  async function carregarConversas() {
+    try { setConversas(await api.iaConversas()); } catch { /* lista é conveniência; o chat segue */ }
+    finally { setCarregandoLista(false); }
+  }
+  useEffect(() => { carregarConversas(); }, []);
+
+  function novaConversa() {
+    setMensagens([]); setConversaId(null); setErro(''); setVerHistorico(false);
+  }
+
+  async function abrirConversa(id) {
+    if (carregando || abrindo) return;
+    setAbrindo(true); setErro('');
+    try {
+      const c = await api.iaConversa(id);
+      setMensagens(c.mensagens.map((m) => ({
+        role: m.role, content: m.content, propostas: m.propostas || [], consultas: m.consultas || [],
+        doHistorico: true,
+      })));
+      setConversaId(c.id); setVerHistorico(false);
+    } catch (e) { setErro(e.message); }
+    finally { setAbrindo(false); }
+  }
+
+  async function apagarConversa(c) {
+    if (!window.confirm(`Apagar a conversa "${c.titulo}"? Não dá para desfazer.`)) return;
+    try {
+      await api.apagarIaConversa(c.id);
+      setConversas((l) => l.filter((x) => x.id !== c.id));
+      if (c.id === conversaId) novaConversa();
+    } catch (e) { setErro(e.message); }
+  }
 
   async function perguntar(pergunta) {
     const p = (pergunta ?? texto).trim();
@@ -163,11 +237,14 @@ function Consultor() {
     setMensagens(historico); setTexto(''); setErro(''); setCarregando(true);
     try {
       // Só role/content vão pra API; propostas e consultas ficam na tela.
-      const r = await api.iaConversar(historico.slice(-20).map(({ role, content }) => ({ role, content })));
+      const r = await api.iaConversar(
+        historico.slice(-20).map(({ role, content }) => ({ role, content })), conversaId,
+      );
       setMensagens((m) => [...m, {
         role: 'assistant', content: r.resposta,
         propostas: r.propostas || [], consultas: r.consultas || [],
       }]);
+      if (r.conversa_id) { setConversaId(r.conversa_id); carregarConversas(); }
     } catch (e) {
       setErro(e.message);
       // Devolve a pergunta pro campo pra dar pra tentar de novo.
@@ -175,9 +252,32 @@ function Consultor() {
     } finally { setCarregando(false); }
   }
 
+  const lista = (
+    <ListaConversas conversas={conversas} atualId={conversaId} carregando={carregandoLista}
+      onAbrir={abrirConversa} onApagar={apagarConversa} />
+  );
+
   return (
-    <div className="card flex min-h-[60vh] flex-col">
+    <div className="grid gap-3 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <aside className="card hidden max-h-[70vh] flex-col overflow-hidden lg:flex">
+        <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Conversas</p>
+          <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={novaConversa}
+            disabled={carregando}>+ Nova</button>
+        </div>
+        <div className="flex-1 overflow-y-auto">{lista}</div>
+      </aside>
+
+    <div className="card flex min-h-[60vh] min-w-0 flex-col">
+      <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2 lg:hidden">
+        <button type="button" className="btn-ghost px-2 py-1 text-xs" aria-expanded={verHistorico}
+          onClick={() => setVerHistorico((v) => !v)}>
+          {verHistorico ? 'Fechar histórico' : `Conversas anteriores${conversas.length ? ` (${conversas.length})` : ''}`}
+        </button>
+      </div>
+      {verHistorico && <div className="max-h-[50vh] overflow-y-auto border-b border-slate-200 lg:hidden">{lista}</div>}
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
+        {abrindo && <div className="flex justify-center"><Spinner className="h-4 w-4" /></div>}
         {mensagens.length === 0 && (
           <div className="py-6 text-center">
             <p className="text-sm font-semibold text-slate-700">Pergunte qualquer coisa sobre a gestão da oficina.</p>
@@ -203,6 +303,11 @@ function Consultor() {
               {m.role === 'user' ? m.content : renderMarkdown(m.content)}
               {m.propostas?.length > 0 && (
                 <div className="mt-2 space-y-2">
+                  {m.doHistorico && (
+                    <p className="text-[11px] text-amber-700">
+                      Proposta de uma conversa anterior: confira a fila de follow-up antes de adicionar de novo.
+                    </p>
+                  )}
                   {m.propostas.map((p, j) => (p.tipo === 'whatsapp'
                     ? <CartaoWhatsApp key={j} proposta={p} />
                     : <CartaoFollowup key={j} proposta={p} />))}
@@ -235,11 +340,12 @@ function Consultor() {
         <button type="submit" className="btn-primary" disabled={carregando || !texto.trim()}>Enviar</button>
         {mensagens.length > 0 && (
           <button type="button" className="btn-ghost text-xs" disabled={carregando}
-            onClick={() => { setMensagens([]); setErro(''); }}>
+            onClick={novaConversa}>
             Nova conversa
           </button>
         )}
       </form>
+    </div>
     </div>
   );
 }
