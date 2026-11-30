@@ -92,6 +92,62 @@ async function servicosMaisVendidos(filtros) {
   }));
 }
 
+/**
+ * O que mais traz carro pra oficina, por categoria de atendimento:
+ *   qtd_os  — OS abertas no período (visão de fluxo, igual às marcas)
+ *   receita — OS pagas no período (mesma régua do faturamento)
+ * Uma OS com duas categorias conta nas duas. OS sem categoria vêm à parte.
+ * Sem datas: últimos 12 meses.
+ */
+async function porCategoria({ inicio, fim } = {}) {
+  const ini = inicio || null;
+  const ate = fim || null; // inclusivo
+  const { rows } = await db.query(
+    `WITH per AS (
+       SELECT COALESCE($1::date, (now() - interval '12 months')::date) AS ini,
+              COALESCE($2::date, now()::date) + 1                       AS fim
+     ),
+     abertas AS (
+       SELECT oc.categoria_id, count(*)::int AS qtd_os
+         FROM ordens_servico o
+         JOIN os_categorias oc ON oc.os_id = o.id, per
+        WHERE o.aberta_em >= per.ini AND o.aberta_em < per.fim
+        GROUP BY oc.categoria_id
+     ),
+     pagas AS (
+       SELECT oc.categoria_id, sum(f.valor_total)::numeric AS receita
+         FROM vw_faturamento f
+         JOIN os_categorias oc ON oc.os_id = f.os_id, per
+        WHERE f.paga_em >= per.ini AND f.paga_em < per.fim
+        GROUP BY oc.categoria_id
+     )
+     SELECT cs.id, cs.nome, cs.cor,
+            COALESCE(a.qtd_os, 0)  AS qtd_os,
+            COALESCE(p.receita, 0) AS receita
+       FROM categorias_servico cs
+       LEFT JOIN abertas a ON a.categoria_id = cs.id
+       LEFT JOIN pagas   p ON p.categoria_id = cs.id
+      WHERE cs.ativo OR a.qtd_os IS NOT NULL OR p.receita IS NOT NULL
+      ORDER BY qtd_os DESC, receita DESC, cs.ordem, cs.nome`,
+    [ini, ate],
+  );
+  const sem = await db.query(
+    `SELECT count(*)::int AS qtd_os
+       FROM ordens_servico o
+      WHERE o.aberta_em >= COALESCE($1::date, (now() - interval '12 months')::date)
+        AND o.aberta_em <  COALESCE($2::date, now()::date) + 1
+        AND NOT EXISTS (SELECT 1 FROM os_categorias oc WHERE oc.os_id = o.id)`,
+    [ini, ate],
+  );
+  return {
+    categorias: rows.map((r) => ({
+      id: r.id, nome: r.nome, cor: r.cor,
+      qtd_os: Number(r.qtd_os), receita: Number(r.receita),
+    })),
+    sem_categoria: sem.rows[0].qtd_os,
+  };
+}
+
 /** Clientes com mais OS no período — base para ação de fidelização. */
 async function clientesRecorrentes(filtros) {
   const { clause, params } = intervalo(filtros);
@@ -167,7 +223,8 @@ async function painelMes({ ano, mes } = {}) {
   const inicio = `${y}-${String(m).padStart(2, '0')}-01`;
   const proxMes = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
 
-  const [fatQ, adiantQ, despQ, pipelineQ, formaQ, servicosQ, marcasQ, modelosQ, comparativoQ] = await Promise.all([
+  const [fatQ, adiantQ, despQ, pipelineQ, formaQ, servicosQ, marcasQ, modelosQ, comparativoQ,
+    porCategoriaQ] = await Promise.all([
     db.query(
       `SELECT COALESCE(sum(valor_total),0)::numeric     AS receita,
               COALESCE(sum(desconto_dado),0)::numeric   AS desconto_total,
@@ -252,6 +309,8 @@ async function painelMes({ ano, mes } = {}) {
         LIMIT 8`, [inicio, proxMes],
     ),
     comparativoMensal(),
+    // fim é inclusivo em porCategoria: último dia do mês.
+    porCategoria({ inicio, fim: new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) }),
   ]);
 
   const receita = Number((Number(fatQ.rows[0].receita) + Number(adiantQ.rows[0].total)).toFixed(2));
@@ -295,6 +354,7 @@ async function painelMes({ ano, mes } = {}) {
     top_marcas: marcasQ.rows,
     top_modelos: modelosQ.rows,
     comparativo: comparativoQ,
+    por_categoria: porCategoriaQ,
   };
 }
 
@@ -440,6 +500,7 @@ async function dre(filtros) {
 }
 
 module.exports = {
+  porCategoria,
   resumo, faturamentoPorPeriodo, servicosMaisVendidos,
   clientesRecorrentes, comparativoMensal, painelMes, descontosDoMes, dre,
 };

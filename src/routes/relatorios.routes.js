@@ -37,6 +37,9 @@ router.get('/faturamento/semanal', validate({ query: v.periodo }),
 router.get('/servicos-mais-vendidos', validate({ query: v.periodo }),
   h(async (req, res) => res.json(await svc.servicosMaisVendidos(req.query))));
 
+router.get('/por-categoria', validate({ query: v.periodo }),
+  h(async (req, res) => res.json(await svc.porCategoria(req.query))));
+
 router.get('/clientes-recorrentes', validate({ query: v.periodo }),
   h(async (req, res) => res.json(await svc.clientesRecorrentes(req.query))));
 
@@ -49,14 +52,16 @@ router.get('/dre', exigirRecurso('gestao'), validate({ query: v.periodo }),
 
 /** Payload único para o dashboard: evita 5 chamadas do frontend no load. */
 router.get('/dashboard', validate({ query: v.periodo }), h(async (req, res) => {
-  const [resumo, faturamento, servicos, recorrentes, comparativo] = await Promise.all([
+  const [resumo, faturamento, servicos, recorrentes, comparativo, categorias] = await Promise.all([
     svc.resumo(req.query),
     svc.faturamentoPorPeriodo(req.query, 'month'),
     svc.servicosMaisVendidos(req.query),
     svc.clientesRecorrentes(req.query),
     svc.comparativoMensal(),
+    svc.porCategoria(req.query),
   ]);
-  res.json({ resumo, faturamento, servicos_mais_vendidos: servicos, clientes_recorrentes: recorrentes, comparativo });
+  res.json({ resumo, faturamento, servicos_mais_vendidos: servicos, clientes_recorrentes: recorrentes,
+    comparativo, por_categoria: categorias });
 }));
 
 /**

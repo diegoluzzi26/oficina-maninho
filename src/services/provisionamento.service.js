@@ -12,7 +12,7 @@ const assinatura = require('./assinatura.service');
  *   1) valida slug/nome/admin
  *   2) insere a linha em public.oficinas
  *   3) clona a ESTRUTURA de oficina_maninho -> oficina_<slug> (clone_schema)
- *   4) semeia defaults NEUTROS (etapas do Kanban + categorias de despesa)
+ *   4) semeia defaults NEUTROS (etapas do Kanban, categorias de despesa e de atendimento)
  *   5) cria o usuário admin da oficina em public.users
  * Qualquer falha dá ROLLBACK e desfaz tudo (inclusive o schema criado).
  *
@@ -43,6 +43,14 @@ const CATEGORIAS_DEFAULT = [
   ['Marketing', '#db2777', 80],
   ['Manutenção', '#0d9488', 90],
   ['Outros', '#64748b', 999],
+];
+
+// Mesmas categorias de atendimento da migration 057.
+const CATEGORIAS_SERVICO_DEFAULT = [
+  ['Mecânica', '#2B3D8F', 10],
+  ['Ar condicionado', '#0891b2', 20],
+  ['Injeção', '#D4A843', 30],
+  ['Elétrica', '#dc2626', 40],
 ];
 
 async function criarOficina({ slug, nome, admin }) {
@@ -94,6 +102,12 @@ async function criarOficina({ slug, nome, admin }) {
     for (const [n, cor, ordem] of CATEGORIAS_DEFAULT) {
       await client.query(
         'INSERT INTO categorias_despesa (nome, cor, ordem) VALUES ($1,$2,$3)',
+        [n, cor, ordem],
+      );
+    }
+    for (const [n, cor, ordem] of CATEGORIAS_SERVICO_DEFAULT) {
+      await client.query(
+        'INSERT INTO categorias_servico (nome, cor, ordem) VALUES ($1,$2,$3)',
         [n, cor, ordem],
       );
     }

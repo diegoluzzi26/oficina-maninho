@@ -2,6 +2,7 @@
 const db = require('../config/db');
 const AppError = require('../utils/AppError');
 const regrasEtapa = require('./etapa-regras.service');
+const categorias = require('./categorias-servico.service');
 const { chave: chaveNome } = require('../utils/semelhanca');
 
 /**
@@ -92,7 +93,12 @@ const SELECT_OS = `
          ) AS checklist_incompleto,
          (SELECT a.id FROM os_anexos a
            WHERE a.os_id = o.id AND a.mime LIKE 'image/%'
-           ORDER BY a.criado_em ASC LIMIT 1) AS foto_id
+           ORDER BY a.criado_em ASC LIMIT 1) AS foto_id,
+         COALESCE((SELECT json_agg(json_build_object('id', cs.id, 'nome', cs.nome, 'cor', cs.cor)
+                                   ORDER BY cs.ordem, cs.nome)
+                     FROM os_categorias oc
+                     JOIN categorias_servico cs ON cs.id = oc.categoria_id
+                    WHERE oc.os_id = o.id), '[]'::json) AS categorias
     FROM ordens_servico o
     JOIN clientes c ON c.id = o.cliente_id
     JOIN carros  ca ON ca.id = o.carro_id
@@ -198,7 +204,7 @@ async function listar({ pagina, por_pagina, status, cliente_id, busca, ano, mes,
 async function criar(dados, userId) {
   let { cliente_id, carro_id } = dados;
   const { km_entrada, observacoes, desconto, servicos, pecas,
-          novo_cliente, novo_carro } = dados;
+          novo_cliente, novo_carro, categoria_ids } = dados;
 
   return db.withTransaction(async (client) => {
     if (!cliente_id && novo_cliente) {
@@ -261,6 +267,8 @@ async function criar(dados, userId) {
         [os.id, servicoId, nome, item.quantidade, valor],
       );
     }
+
+    if (categoria_ids?.length) await categorias.definirDaOS(os.id, categoria_ids, client);
 
     for (const p of pecas) {
       const pecaId = await garantirPecaNoCatalogo(client, p);
@@ -662,6 +670,15 @@ async function adicionarAdiantamento(osId, dados, userId) {
   return { ...rows[0], valor: Number(rows[0].valor) };
 }
 
+async function definirCategorias(osId, categoriaIds) {
+  await db.withTransaction(async (client) => {
+    const { rows } = await client.query('SELECT 1 FROM ordens_servico WHERE id = $1', [osId]);
+    if (!rows[0]) throw AppError.notFound('Ordem de serviço não encontrada');
+    await categorias.definirDaOS(osId, categoriaIds, client);
+  });
+  return buscarPorId(osId);
+}
+
 async function removerAdiantamento(osId, adiantamentoId) {
   const r = await db.query(
     'DELETE FROM os_adiantamentos WHERE id=$1 AND os_id=$2',
@@ -671,6 +688,7 @@ async function removerAdiantamento(osId, adiantamentoId) {
 }
 
 module.exports = {
+  definirCategorias,
   listar, listarKanban, buscarPorId, criar, atualizar, mudarStatus, mudarEtapa,
   adicionarServico, atualizarServico, adicionarPeca, atualizarPeca,
   removerServico, removerPeca,
