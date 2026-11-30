@@ -193,6 +193,93 @@ test('conversa: teto de consultas por pergunta força resposta em texto', async 
   assert.equal(recebidos.length, 9);
 });
 
+test('histórico: pergunta e resposta ficam salvas e a conversa continua', async () => {
+  respostas.push(
+    usarFerramenta('h1', 'propor_mensagem_whatsapp', { cliente_id: ctx.idsA.cliente, mensagem: 'Seu carro está pronto!' }),
+    texto('Primeira resposta.'),
+  );
+  const r1 = await ctx.api('/api/ia/conversar', {
+    method: 'POST', token: ctx.tokenA,
+    body: { mensagens: [{ role: 'user', content: 'Pergunta   número um\nsobre o caixa' }] },
+  });
+  assert.equal(r1.status, 200, JSON.stringify(r1.data));
+  assert.ok(r1.data.conversa_id);
+  assert.equal(r1.data.titulo, 'Pergunta número um sobre o caixa');
+  const id = r1.data.conversa_id;
+
+  respostas.push(texto('Segunda resposta.'));
+  const r2 = await ctx.api('/api/ia/conversar', {
+    method: 'POST', token: ctx.tokenA,
+    body: {
+      conversa_id: id,
+      mensagens: [
+        { role: 'user', content: 'Pergunta número um sobre o caixa' },
+        { role: 'assistant', content: 'Primeira resposta.' },
+        { role: 'user', content: 'E a segunda?' },
+      ],
+    },
+  });
+  assert.equal(r2.status, 200, JSON.stringify(r2.data));
+  assert.equal(r2.data.conversa_id, id);
+
+  const lista = await ctx.api('/api/ia/conversas', { token: ctx.tokenA });
+  assert.equal(lista.status, 200);
+  const item = lista.data.find((c) => c.id === id);
+  assert.ok(item, 'conversa aparece na lista');
+  assert.equal(item.qtd_perguntas, 2);
+  assert.equal(lista.data[0].id, id, 'a mais recente vem primeiro');
+
+  const c = await ctx.api(`/api/ia/conversas/${id}`, { token: ctx.tokenA });
+  assert.equal(c.status, 200, JSON.stringify(c.data));
+  assert.deepEqual(c.data.mensagens.map((m) => [m.role, m.content]), [
+    ['user', 'Pergunta   número um\nsobre o caixa'],
+    ['assistant', 'Primeira resposta.'],
+    ['user', 'E a segunda?'],
+    ['assistant', 'Segunda resposta.'],
+  ]);
+  assert.equal(c.data.mensagens[1].propostas[0].tipo, 'whatsapp');
+  assert.deepEqual(c.data.mensagens[1].consultas, ['propor_mensagem_whatsapp']);
+});
+
+test('histórico: conversa de outra oficina não é vista, continuada nem apagada', async () => {
+  respostas.push(texto('Resposta da A.'));
+  const r = await ctx.api('/api/ia/conversar', {
+    method: 'POST', token: ctx.tokenA,
+    body: { mensagens: [{ role: 'user', content: 'Conversa só da oficina A' }] },
+  });
+  const id = r.data.conversa_id;
+  assert.ok(id);
+
+  // A oficina B precisa do plano Completo pra chegar nas rotas /ia.
+  const planoB = (await db.pool.query("SELECT plano FROM oficinas WHERE slug = 'tb'")).rows[0].plano;
+  await db.pool.query("UPDATE oficinas SET plano = 'completo' WHERE slug = 'tb'");
+  try {
+    const lista = await ctx.api('/api/ia/conversas', { token: ctx.tokenB });
+    assert.equal(lista.status, 200);
+    assert.equal(lista.data.some((c) => c.id === id), false);
+    assert.equal((await ctx.api(`/api/ia/conversas/${id}`, { token: ctx.tokenB })).status, 404);
+    assert.equal((await ctx.api(`/api/ia/conversas/${id}`, { method: 'DELETE', token: ctx.tokenB })).status, 404);
+
+    const antes = recebidos.length;
+    const cont = await ctx.api('/api/ia/conversar', {
+      method: 'POST', token: ctx.tokenB,
+      body: { conversa_id: id, mensagens: [{ role: 'user', content: 'oi' }] },
+    });
+    assert.equal(cont.status, 404);
+    assert.equal(recebidos.length, antes, 'não chama a IA para conversa que não é sua');
+  } finally {
+    await db.pool.query("UPDATE oficinas SET plano = $1 WHERE slug = 'tb'", [planoB]);
+  }
+
+  // O dono continua vendo e pode apagar.
+  const apaga = await ctx.api(`/api/ia/conversas/${id}`, { method: 'DELETE', token: ctx.tokenA });
+  assert.equal(apaga.status, 204);
+  assert.equal((await ctx.api(`/api/ia/conversas/${id}`, { token: ctx.tokenA })).status, 404);
+  const msgs = await naOficinaA(async () => (await db.query(
+    'SELECT count(*)::int AS n FROM ia_mensagens WHERE conversa_id = $1', [id])).rows[0].n);
+  assert.equal(msgs, 0, 'apagar a conversa apaga as mensagens');
+});
+
 test('sem login não usa o consultor', async () => {
   // Sem token: 401; o requireRole('admin') das rotas /ia continua valendo.
   const r = await ctx.api('/api/ia/conversar', {

@@ -322,7 +322,12 @@ export const api = {
   iaSugerirRecorrencia: (servico_id) => request('/ia/sugerir-recorrencia', { method: 'POST', body: { servico_id } }),
   iaMelhorarMensagem: (body) => request('/ia/melhorar-mensagem', { method: 'POST', body }),
   iaPrecificar: (body) => request('/ia/precificar', { method: 'POST', body }),
-  iaConversar: (mensagens) => request('/ia/conversar', { method: 'POST', body: { mensagens } }),
+  iaConversar: (mensagens, conversa_id) => request('/ia/conversar', {
+    method: 'POST', body: { mensagens, ...(conversa_id ? { conversa_id } : {}) },
+  }),
+  iaConversas: () => request('/ia/conversas'),
+  iaConversa: (id) => request(`/ia/conversas/${id}`),
+  apagarIaConversa: (id) => request(`/ia/conversas/${id}`, { method: 'DELETE' }),
 
   /**
    * Baixa o Excel do mês. Como o backend exige JWT, não dá pra usar
