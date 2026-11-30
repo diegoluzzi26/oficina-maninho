@@ -122,6 +122,8 @@ const itemPeca = z.object({
   descricao: z.string().min(1, 'Descrição da peça é obrigatória'),
   quantidade: z.coerce.number().positive().default(1),
   valor_unit: dinheiro,
+  // Quanto a oficina pagou por unidade (uso interno). Opcional.
+  custo_unit: dinheiro.optional().nullable(),
 });
 
 const clienteInline = z.object({

@@ -130,6 +130,7 @@ const itemPecaBody = z.object({
   descricao: z.string().min(1),
   quantidade: z.coerce.number().positive().default(1),
   valor_unit: z.coerce.number().min(0),
+  custo_unit: z.coerce.number().min(0).optional().nullable(),
 });
 
 const itemServicoPatch = z.object({
@@ -142,6 +143,8 @@ const itemPecaPatch = z.object({
   descricao: z.string().min(1).optional(),
   quantidade: z.coerce.number().positive().optional(),
   valor_unit: z.coerce.number().min(0).optional(),
+  // null apaga o custo informado
+  custo_unit: z.coerce.number().min(0).optional().nullable(),
 });
 
 router.post('/:id/servicos', validate({ params: v.idParam, body: itemServicoBody }),
