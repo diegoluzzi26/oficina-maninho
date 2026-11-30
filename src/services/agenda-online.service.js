@@ -305,7 +305,9 @@ async function agendar(slug, dados, ip) {
     let carroId;
     const ca = await client.query(
       `SELECT id, cliente_id FROM carros
-        WHERE upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1`, [placa],
+        WHERE upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1
+        ORDER BY (cliente_id = $2) DESC, criado_em DESC
+        LIMIT 1`, [placa, clienteId],
     );
     if (ca.rows[0]) {
       carroId = ca.rows[0].id;
