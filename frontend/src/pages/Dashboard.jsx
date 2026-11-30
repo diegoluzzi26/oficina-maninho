@@ -258,6 +258,51 @@ function ModalDescontos({ refMes, aberto, onFechar }) {
   );
 }
 
+/**
+ * OS abertas no mês por categoria de atendimento (barra = parte do total
+ * de OS do mês com categoria) e receita das pagas no mês.
+ */
+function PorCategoria({ dados, mes }) {
+  const { categorias, sem_categoria: semCategoria } = dados;
+  const maior = Math.max(1, ...categorias.map((c) => c.qtd_os));
+  const algum = categorias.some((c) => c.qtd_os > 0 || c.receita > 0);
+  return (
+    <div className="card anima p-5" style={{ animationDelay: '520ms' }}>
+      <h2 className="titulo-secao">O que trouxe carro pra oficina</h2>
+      <p className="mb-4 text-xs text-slate-500">
+        Ordens abertas em {nomeMes(mes)} por categoria · receita das pagas no mês
+      </p>
+      {!algum ? (
+        <Vazio titulo="Nenhuma OS com categoria neste mês"
+          descricao="Marque o que trouxe o carro ao abrir a OS ou no detalhe dela." />
+      ) : (
+        <ul className="space-y-3">
+          {categorias.map((c) => (
+            <li key={c.id}>
+              <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+                <span className="font-semibold text-slate-800">{c.nome}</span>
+                <span className="tnum text-xs text-slate-500">
+                  <b className="text-sm text-maninho-700">{c.qtd_os}</b> {c.qtd_os === 1 ? 'ordem' : 'ordens'}
+                  {' · '}{brl(c.receita)}
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                <div className="h-full rounded-full transition-all"
+                  style={{ width: `${(c.qtd_os / maior) * 100}%`, backgroundColor: c.cor }} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {semCategoria > 0 && (
+        <p className="mt-4 text-xs text-slate-500">
+          {semCategoria} {semCategoria === 1 ? 'ordem aberta' : 'ordens abertas'} no mês sem categoria marcada.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const hoje = new Date();
   const [ref, setRef] = useState({ ano: hoje.getFullYear(), mes: hoje.getMonth() + 1 });
@@ -603,6 +648,11 @@ export default function Dashboard() {
             )}
           </div>
         </div>
+      )}
+
+      {/* O que trouxe carro pra oficina (categorias marcadas na OS) */}
+      {painel.por_categoria && (
+        <PorCategoria dados={painel.por_categoria} mes={painel.referencia.mes} />
       )}
 
       {/* Top serviços do mês */}

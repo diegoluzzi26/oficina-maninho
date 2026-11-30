@@ -144,6 +144,14 @@ export const api = {
     request(`/os/${id}/status`, { method: 'PATCH',
       body: { status, notificar_whatsapp: notificar, ...(pagamento || {}) } }),
   atualizarOS: (id, body) => request(`/os/${id}`, { method: 'PUT', body }),
+  definirCategoriasOS: (id, categoria_ids) =>
+    request(`/os/${id}/categorias`, { method: 'PUT', body: { categoria_ids } }),
+
+  // --- categorias de atendimento (marcadas na OS) ---
+  categoriasServico: () => request('/categorias-servico'),
+  criarCategoriaServico: (body) => request('/categorias-servico', { method: 'POST', body }),
+  atualizarCategoriaServico: (id, body) => request(`/categorias-servico/${id}`, { method: 'PATCH', body }),
+  removerCategoriaServico: (id) => request(`/categorias-servico/${id}`, { method: 'DELETE' }),
   excluirOS: (id) => request(`/os/${id}`, { method: 'DELETE' }),
   enviarOrcamento: (id) => request(`/os/${id}/orcamento/enviar`, { method: 'POST' }),
   /** PDF exige JWT, então abre via blob na aba já reservada pelo clique. */

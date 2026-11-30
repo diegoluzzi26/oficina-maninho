@@ -14,6 +14,7 @@ import { podeExcluir, temPermissao } from '../lib/permissoes';
 import { useSearchParams } from 'react-router-dom';
 import { NotasDaOS } from '../components/NotasFiscais';
 import Paginacao from '../components/Paginacao';
+import { SeletorCategorias, CategoriasDaOS, ChipsCategorias } from '../components/CategoriasServico';
 
 /**
  * Anexo protegido por JWT: baixa via fetch (com Authorization) e
@@ -109,6 +110,8 @@ function NovaOS({ aberto, onFechar, onCriada }) {
   const [clientes, setClientes] = useState([]);
   const [servicos, setServicos] = useState([]);
   const [pecasCatalogo, setPecasCatalogo] = useState([]);
+  const [categorias, setCategorias] = useState([]);
+  const [categoriaIds, setCategoriaIds] = useState([]);
   const [modoCliente, setModoCliente] = useState('existente'); // 'existente' | 'novo'
   const [buscaCliente, setBuscaCliente] = useState('');
   const [clienteId, setClienteId] = useState('');
@@ -132,8 +135,8 @@ function NovaOS({ aberto, onFechar, onCriada }) {
   // Catálogos (serviços + peças): carrega uma vez quando o modal abre.
   useEffect(() => {
     if (!aberto) return;
-    Promise.all([api.servicos(), api.pecas()])
-      .then(([s, p]) => { setServicos(s); setPecasCatalogo(p); })
+    Promise.all([api.servicos(), api.pecas(), api.categoriasServico().catch(() => [])])
+      .then(([s, p, c]) => { setServicos(s); setPecasCatalogo(p); setCategorias(c); })
       .catch((e) => setErro(`Erro ao carregar catálogo: ${e.message}`));
   }, [aberto]);
 
@@ -162,7 +165,7 @@ function NovaOS({ aberto, onFechar, onCriada }) {
   function limpar() {
     setModoCliente('existente'); setBuscaCliente('');
     setClienteId(''); setCarroId(''); setKm(''); setObs('');
-    setItens([]); setPecas([]); setNotificar(false); setErro('');
+    setItens([]); setPecas([]); setNotificar(false); setErro(''); setCategoriaIds([]);
     setNovoCliente({ nome: '', telefone: '', cpf_cnpj: '', email: '' });
     setNovoCarro({ placa: '', marca: '', modelo: '', ano: '', cor: '', km_atual: '' });
     setModoCarro('existente');
@@ -211,6 +214,7 @@ function NovaOS({ aberto, onFechar, onCriada }) {
         pecas: pecas.map((p) => ({
           descricao: p.descricao, quantidade: Number(p.quantidade), valor_unit: Number(p.valor_unit),
         })),
+        categoria_ids: categoriaIds,
         notificar_whatsapp: notificar,
       };
       if (modoCliente === 'existente') body.cliente_id = clienteId;
@@ -342,6 +346,14 @@ function NovaOS({ aberto, onFechar, onCriada }) {
             </select>
           )}
         </div>
+
+        {categorias.length > 0 && (
+          <div>
+            <span className="label mb-1.5 block">O que trouxe o carro</span>
+            <SeletorCategorias categorias={categorias} valor={categoriaIds} onChange={setCategoriaIds} />
+            <span className="mt-1 block text-[11px] text-slate-500">Pode marcar mais de uma.</span>
+          </div>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo label="KM de entrada">
@@ -743,6 +755,7 @@ function CardKanban({ o, onCard, onDragStart, onDragEnd }) {
         <p className="mt-1 truncate text-xs font-semibold text-slate-800">{o.cliente_nome}</p>
         <p className="truncate font-mono text-[11px] text-slate-500">{o.placa}</p>
         <p className="truncate text-[10px] text-slate-400">{o.marca} {o.modelo}</p>
+        <ChipsCategorias categorias={o.categorias} className="mt-1" />
         {(o.checklist_incompleto || dias >= 3) && (
           <div className="mt-1.5 flex flex-wrap gap-1">
             {dias >= 3 && (
@@ -1343,6 +1356,8 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
             )}
           </div>
         </div>
+
+        <CategoriasDaOS os={os} onMudou={onMudou} />
 
         {os.observacoes && (
           <div className="rounded-md border-l-2 border-ouro-500 bg-ouro-100/40 px-3 py-2">

@@ -91,6 +91,12 @@ router.post('/', validate({ body: v.criarOS }), h(async (req, res) => {
 router.put('/:id', validate({ params: v.idParam, body: v.atualizarOS }),
   h(async (req, res) => res.json(await svc.atualizar(req.params.id, req.body))));
 
+// Categorias do atendimento (Mecânica, Elétrica…): troca o conjunto todo.
+router.put('/:id/categorias',
+  validate({ params: v.idParam, body: v.categoriasDaOS }),
+  h(async (req, res) => res.json(
+    await svc.definirCategorias(req.params.id, req.body.categoria_ids))));
+
 router.patch('/:id/status', validate({ params: v.idParam, body: v.mudarStatus }),
   h(async (req, res) => {
     const { status, notificar_whatsapp, forma_pagamento, pago_em, valor_pago, pagamentos } = req.body;

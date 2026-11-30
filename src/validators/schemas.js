@@ -153,6 +153,7 @@ const criarOS = z.object({
   desconto: dinheiro.default(0),
   servicos: z.array(itemServico).default([]),
   pecas: z.array(itemPeca).default([]),
+  categoria_ids: z.array(uuid).max(20).default([]),
   notificar_whatsapp: z.boolean().default(false),
 }).refine((v) => v.cliente_id || v.novo_cliente,
   { message: 'Informe cliente_id ou novo_cliente', path: ['cliente_id'] })
@@ -210,6 +211,17 @@ const atualizarEtapa = criarEtapa.partial().extend({
   ativo: z.boolean().optional(),
 });
 const reordenarEtapas = z.object({ ids: z.array(uuid).min(1) });
+
+// ----- categorias de atendimento (marcadas na OS) -----
+const criarCategoriaServico = z.object({
+  nome: z.string().trim().min(1, 'Nome da categoria é obrigatório').max(40),
+  cor: z.string().trim().max(40).optional().nullable().or(z.literal('').transform(() => null)),
+});
+const atualizarCategoriaServico = criarCategoriaServico.partial().extend({
+  ordem: z.coerce.number().int().optional(),
+  ativo: z.boolean().optional(),
+});
+const categoriasDaOS = z.object({ categoria_ids: z.array(uuid).max(20) });
 
 // Automações por etapa (gatilho 'ao_entrar' → ação). params é livre por
 // ação (ex.: { dias, motivo } | { tipo, dias, mensagem }).
@@ -277,6 +289,7 @@ module.exports = {
   criarServico, atualizarServico,
   criarOS, atualizarOS, mudarStatus,
   criarEtapa, atualizarEtapa, reordenarEtapas, mudarEtapa,
+  criarCategoriaServico, atualizarCategoriaServico, categoriasDaOS,
   criarRegraEtapa, atualizarRegraEtapa, regraParams,
   periodo, paginacao,
   enviarTexto, enviarTemplate,

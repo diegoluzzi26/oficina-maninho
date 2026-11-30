@@ -3,6 +3,7 @@ import { api, getUser } from '../lib/api';
 import { brl } from '../lib/format';
 import { Skeleton, Alerta, Vazio, Modal, Campo, Spinner } from '../components/ui';
 import { ModalPeca, ModalParecidas, ModalNcmLote, ncmBR } from '../components/CatalogoPecas';
+import { ModalCategoriasServico } from '../components/CategoriasServico';
 
 /**
  * Catálogo (serviços + peças) numa mesma página, alternada por aba.
@@ -290,6 +291,7 @@ export default function Servicos() {
   const [editandoPeca, setEditandoPeca] = useState(null);
   const [parecidasAberto, setParecidasAberto] = useState(false);
   const [loteAberto, setLoteAberto] = useState(false);
+  const [categoriasAberto, setCategoriasAberto] = useState(false);
 
   const usuario = getUser();
   const ehAdmin = usuario?.role === 'admin';
@@ -321,9 +323,14 @@ export default function Servicos() {
           </p>
         </div>
         {ehAdmin && aba === 'servicos' && (
-          <button className="btn-primary" onClick={() => setAberto(true)}>
-            + Novo serviço
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-ghost" onClick={() => setCategoriasAberto(true)}>
+              Categorias de atendimento
+            </button>
+            <button className="btn-primary" onClick={() => setAberto(true)}>
+              + Novo serviço
+            </button>
+          </div>
         )}
       </div>
 
@@ -436,6 +443,8 @@ export default function Servicos() {
           </ul>
         </div>
       )}
+
+      <ModalCategoriasServico aberto={categoriasAberto} onFechar={() => setCategoriasAberto(false)} />
 
       <FormServico aberto={aberto} onFechar={() => setAberto(false)}
         onSalvo={() => { setAberto(false); carregar(); }} />
