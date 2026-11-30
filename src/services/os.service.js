@@ -53,6 +53,12 @@ async function garantirServicoNoCatalogo(client, item) {
  * "de/do"): "Lâmpadas" cai na "Lampada" já cadastrada em vez de virar
  * outra peça sem NCM.
  */
+/** Custo da peça é opcional: vazio/ausente vira NULL ("não informado"), não 0. */
+function custoOuNulo(v) {
+  if (v === undefined || v === null || v === '') return null;
+  return Number(v);
+}
+
 async function garantirPecaNoCatalogo(client, item) {
   if (item.peca_id) return item.peca_id;
 
@@ -259,9 +265,9 @@ async function criar(dados, userId) {
     for (const p of pecas) {
       const pecaId = await garantirPecaNoCatalogo(client, p);
       await client.query(
-        `INSERT INTO os_pecas (os_id, peca_id, descricao, quantidade, valor_unit)
-         VALUES ($1,$2,$3,$4,$5)`,
-        [os.id, pecaId, p.descricao, p.quantidade, p.valor_unit],
+        `INSERT INTO os_pecas (os_id, peca_id, descricao, quantidade, valor_unit, custo_unit)
+         VALUES ($1,$2,$3,$4,$5,$6)`,
+        [os.id, pecaId, p.descricao, p.quantidade, p.valor_unit, custoOuNulo(p.custo_unit)],
       );
     }
 
@@ -544,9 +550,9 @@ async function adicionarPeca(osId, peca) {
   return db.withTransaction(async (client) => {
     const pecaId = await garantirPecaNoCatalogo(client, peca);
     await client.query(
-      `INSERT INTO os_pecas (os_id, peca_id, descricao, quantidade, valor_unit)
-       VALUES ($1,$2,$3,$4,$5)`,
-      [osId, pecaId, peca.descricao, peca.quantidade, peca.valor_unit],
+      `INSERT INTO os_pecas (os_id, peca_id, descricao, quantidade, valor_unit, custo_unit)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [osId, pecaId, peca.descricao, peca.quantidade, peca.valor_unit, custoOuNulo(peca.custo_unit)],
     );
     const { rows } = await client.query(`${SELECT_OS} WHERE o.id = $1`, [osId]);
     return comItens(client, rows[0]);
@@ -588,6 +594,9 @@ async function atualizarPeca(osId, itemId, patch) {
   }
   if (patch.valor_unit !== undefined) {
     params.push(Number(patch.valor_unit)); campos.push(`valor_unit = $${params.length}`);
+  }
+  if (patch.custo_unit !== undefined) {
+    params.push(custoOuNulo(patch.custo_unit)); campos.push(`custo_unit = $${params.length}`);
   }
   if (!campos.length) return buscarPorId(osId);
   params.push(itemId, osId);

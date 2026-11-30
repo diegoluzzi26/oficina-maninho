@@ -15,6 +15,43 @@ import { useSearchParams } from 'react-router-dom';
 import { NotasDaOS } from '../components/NotasFiscais';
 import Paginacao from '../components/Paginacao';
 
+/** Custo da peça é opcional: campo vazio vai como null ("não informado"), não 0. */
+function custoParaApi(v) {
+  return v === '' || v === null || v === undefined ? null : Number(v);
+}
+
+/**
+ * Resumo de custo x venda das peças da OS. Só soma as peças com custo
+ * informado (as outras ficam fora da conta e são avisadas), para o lucro
+ * não sair inflado por peça sem custo.
+ */
+function LucroPecas({ pecas }) {
+  const comCusto = (pecas || []).filter((p) => p.custo_unit != null);
+  if (!comCusto.length) return null;
+  const venda = comCusto.reduce((s, p) => s + Number(p.valor_total), 0);
+  const custo = comCusto.reduce((s, p) => s + Number(p.custo_unit) * Number(p.quantidade), 0);
+  const lucro = venda - custo;
+  const margem = venda > 0 ? Math.round((lucro / venda) * 100) : 0;
+  const semCusto = pecas.length - comCusto.length;
+  return (
+    <div className="mt-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">
+      <span>Custo <span className="tnum font-semibold">{brl(custo)}</span></span>
+      <span>
+        Lucro nas peças{' '}
+        <span className={`tnum font-semibold ${lucro < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+          {brl(lucro)}
+        </span>{' '}
+        ({margem}%)
+      </span>
+      {semCusto > 0 && (
+        <span className="w-full text-right text-[11px] text-slate-400">
+          {semCusto} peça{semCusto > 1 ? 's' : ''} sem custo informado fora da conta
+        </span>
+      )}
+    </div>
+  );
+}
+
 /**
  * Anexo protegido por JWT: baixa via fetch (com Authorization) e
  * cria blob URL pra usar em <img>. Libera a URL ao desmontar.
@@ -210,6 +247,7 @@ function NovaOS({ aberto, onFechar, onCriada }) {
         })),
         pecas: pecas.map((p) => ({
           descricao: p.descricao, quantidade: Number(p.quantidade), valor_unit: Number(p.valor_unit),
+          custo_unit: custoParaApi(p.custo_unit),
         })),
         notificar_whatsapp: notificar,
       };
@@ -400,7 +438,7 @@ function NovaOS({ aberto, onFechar, onCriada }) {
           <div className="mb-2 flex items-center justify-between">
             <span className="label">Peças</span>
             <button type="button"
-              onClick={() => setPecas((v) => [...v, { descricao: '', quantidade: 1, valor_unit: '' }])}
+              onClick={() => setPecas((v) => [...v, { descricao: '', quantidade: 1, valor_unit: '', custo_unit: '' }])}
               className="btn-ghost px-2.5 py-1 text-xs">+ Adicionar</button>
           </div>
           {pecas.length === 0 ? (
@@ -430,9 +468,14 @@ function NovaOS({ aberto, onFechar, onCriada }) {
                     }} />
                   <input type="number" min="0.01" step="0.01" className="input w-16 py-1.5 text-xs" value={p.quantidade}
                     onChange={(e) => setPecas((v) => v.map((x, i) => (i === idx ? { ...x, quantidade: e.target.value } : x)))} />
-                  <input type="number" step="0.01" min="0" className="input w-28 py-1.5 text-xs tnum" placeholder="0,00"
+                  <input type="number" step="0.01" min="0" className="input w-28 py-1.5 text-xs tnum" placeholder="venda"
+                    title="Preço de venda (unitário)"
                     value={p.valor_unit}
                     onChange={(e) => setPecas((v) => v.map((x, i) => (i === idx ? { ...x, valor_unit: e.target.value } : x)))} />
+                  <input type="number" step="0.01" min="0" className="input w-24 py-1.5 text-xs tnum" placeholder="custo"
+                    title="Quanto a oficina pagou (unitário). Não aparece para o cliente."
+                    value={p.custo_unit ?? ''}
+                    onChange={(e) => setPecas((v) => v.map((x, i) => (i === idx ? { ...x, custo_unit: e.target.value } : x)))} />
                   <button type="button" onClick={() => setPecas((v) => v.filter((_, i) => i !== idx))}
                     className="px-1.5 text-slate-400 transition hover:text-rose-600" title="Remover">✕</button>
                   <DicaPecaParecida nome={p.descricao} catalogo={pecasCatalogo}
@@ -444,6 +487,7 @@ function NovaOS({ aberto, onFechar, onCriada }) {
               ))}
               <p className="text-[11px] text-slate-500">
                 Ao lançar uma peça nova (fora do catálogo), ela é cadastrada automaticamente.
+                O custo é opcional e só aparece aqui dentro, nunca para o cliente.
               </p>
             </div>
           )}
@@ -918,7 +962,7 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
   const [aviso, setAviso] = useState('');
   const [servicos, setServicos] = useState([]);
   const [novoSvc, setNovoSvc] = useState({ servico_id: '', nome_servico: '', quantidade: 1, valor_unit: '' });
-  const [novaPeca, setNovaPeca] = useState({ descricao: '', quantidade: 1, valor_unit: '' });
+  const [novaPeca, setNovaPeca] = useState({ descricao: '', quantidade: 1, valor_unit: '', custo_unit: '' });
   const [addAberto, setAddAberto] = useState(null); // 'servico' | 'peca' | null
   // Edição inline de um item já lançado (serviço ou peça).
   // Guarda tipo + id + valores em edição — só uma linha por vez.
@@ -1176,8 +1220,9 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
         descricao: novaPeca.descricao,
         quantidade: Number(novaPeca.quantidade) || 1,
         valor_unit: Number(novaPeca.valor_unit) || 0,
+        custo_unit: custoParaApi(novaPeca.custo_unit),
       });
-      setNovaPeca({ descricao: '', quantidade: 1, valor_unit: '' });
+      setNovaPeca({ descricao: '', quantidade: 1, valor_unit: '', custo_unit: '' });
       setAddAberto(null);
       onMudou(atualizada);
     } catch (e) { setErro(e.message); }
@@ -1198,6 +1243,7 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
       descricao: p.descricao,
       quantidade: String(p.quantidade),
       valor_unit: String(p.valor_unit),
+      custo_unit: p.custo_unit == null ? '' : String(p.custo_unit),
     });
   }
 
@@ -1215,6 +1261,7 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
         atualizada = await api.atualizarServicoOS(os.id, editandoItem.id, patch);
       } else {
         patch.descricao = editandoItem.descricao;
+        patch.custo_unit = custoParaApi(editandoItem.custo_unit);
         atualizada = await api.atualizarPecaOS(os.id, editandoItem.id, patch);
       }
       setEditandoItem(null);
@@ -1469,8 +1516,13 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
                               onChange={(e) => setEditandoItem((v) => ({ ...v, quantidade: e.target.value }))} />
                             <span className="text-xs text-slate-500">×</span>
                             <input type="number" step="0.01" min="0" className="input w-24 py-1 text-xs tnum"
+                              title="Preço de venda (unitário)"
                               value={editandoItem.valor_unit}
                               onChange={(e) => setEditandoItem((v) => ({ ...v, valor_unit: e.target.value }))} />
+                            <input type="number" step="0.01" min="0" className="input w-20 py-1 text-xs tnum"
+                              placeholder="custo" title="Quanto a oficina pagou (unitário)"
+                              value={editandoItem.custo_unit}
+                              onChange={(e) => setEditandoItem((v) => ({ ...v, custo_unit: e.target.value }))} />
                           </div>
                         </td>
                         <td className="w-auto py-2 pl-2 text-right" colSpan={2}>
@@ -1487,6 +1539,9 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
                       <td className="py-2 text-sm text-slate-700">{p.descricao}</td>
                       <td className="py-2 text-right text-xs text-slate-500">
                         {Number(p.quantidade)}× {brl(p.valor_unit)}
+                        {p.custo_unit != null && (
+                          <span className="block text-[11px] text-slate-400">custo {brl(p.custo_unit)}</span>
+                        )}
                       </td>
                       <td className="tnum w-24 py-2 text-right text-sm font-semibold">{brl(p.valor_total)}</td>
                       {editavel && (
@@ -1505,6 +1560,7 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
           ) : (
             <p className="text-sm text-slate-400">{os.pecas ? 'Nenhuma peça lançada' : 'Carregando…'}</p>
           )}
+          <LucroPecas pecas={os.pecas} />
 
           {editavel && addAberto === 'peca' && (
             <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-2">
@@ -1529,9 +1585,14 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
                 }} />
               <input type="number" min="0.01" step="0.01" className="input w-16 py-1.5 text-xs" value={novaPeca.quantidade}
                 onChange={(e) => setNovaPeca((v) => ({ ...v, quantidade: e.target.value }))} />
-              <input type="number" step="0.01" min="0" className="input w-28 py-1.5 text-xs tnum" placeholder="valor"
+              <input type="number" step="0.01" min="0" className="input w-28 py-1.5 text-xs tnum" placeholder="venda"
+                title="Preço de venda (unitário)"
                 value={novaPeca.valor_unit}
                 onChange={(e) => setNovaPeca((v) => ({ ...v, valor_unit: e.target.value }))} />
+              <input type="number" step="0.01" min="0" className="input w-24 py-1.5 text-xs tnum" placeholder="custo"
+                title="Quanto a oficina pagou (unitário). Não aparece para o cliente."
+                value={novaPeca.custo_unit}
+                onChange={(e) => setNovaPeca((v) => ({ ...v, custo_unit: e.target.value }))} />
               <button onClick={adicionarPeca}
                 disabled={!novaPeca.descricao || !novaPeca.valor_unit || carregando}
                 className="btn-primary px-3 py-1 text-xs">Adicionar</button>
