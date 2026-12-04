@@ -73,6 +73,21 @@ function tomador(cliente) {
   return t;
 }
 
+/**
+ * A NFS-e Nacional sem tomador identificado sai autorizada, mas há município
+ * (ex.: Gravataí) que depois recusa cancelar: "NFS-e sem identificação do
+ * tomador do serviço não pode ser cancelada, conforme parametrização do
+ * município emissor". Por isso a emissão exige CPF/CNPJ válido no cliente.
+ */
+function exigirTomador(cliente) {
+  const t = tomador(cliente);
+  if (t.cpf_tomador || t.cnpj_tomador) return;
+  throw new AppError(
+    'O cliente desta OS está sem CPF/CNPJ válido. Preencha no cadastro do cliente antes de emitir a NFS-e: '
+    + 'nota sem tomador identificado não pode ser cancelada depois na prefeitura.', 422,
+    [{ campo: 'Cliente', erro: 'sem CPF/CNPJ válido no cadastro' }]);
+}
+
 /** "Serviços da OS nº 12 — Fiat Uno ABC1D23: Troca de óleo; Alinhamento (2x)". */
 function descricao(os) {
   const veiculo = [os.marca, os.modelo, os.placa].filter(Boolean).join(' ');
@@ -465,6 +480,7 @@ const TIPOS = {
     nome: 'NFS-e',
     montar({ os, cliente, f }) {
       if (!os.servicos.length) throw new AppError('A OS não tem serviços (mão de obra) para a NFS-e', 422);
+      exigirTomador(cliente);
       if (OPCAO_SIMPLES[f.regime_tributario] === 3 && (f.aliquota_simples === null || f.aliquota_simples === undefined)) {
         throw new AppError(
           'Informe em Configurações > Fiscal a alíquota efetiva do Simples Nacional (está no extrato do DAS)', 422);
@@ -696,5 +712,5 @@ async function reconsultarPendentes(oficinaId, { limite = 20 } = {}) {
 
 module.exports = {
   emitir, atualizar, cancelar, atualizarPorRef, reconsultarPendentes, buscar, listarDaOS, listar,
-  consertarAcentos, montarNfse, montarNfseMunicipal, montarNfe, valoresServico, repartir, aplicarResposta, refDaNota,
+  consertarAcentos, exigirTomador, montarNfse, montarNfseMunicipal, montarNfe, valoresServico, repartir, aplicarResposta, refDaNota,
 };
