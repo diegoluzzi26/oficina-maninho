@@ -12,6 +12,13 @@ Docker Compose) virando SaaS multi-empresa para vender a outras oficinas.
 - Nunca rodar migration ou script contra o banco de produção.
 - Um commit por etapa, sem refatoração fora do escopo.
 
+## Fiscal
+
+- NFS-e só é emitida com CPF/CNPJ válido do tomador (cliente da OS). Sem ele a
+  nota sai autorizada, mas Gravataí não deixa cancelar e pode bloquear a
+  substituição (regra E0056 da NFS-e Nacional). Nota que já saiu assim só é
+  cancelada por pedido de análise fiscal no Emissor Nacional web.
+
 ## Roadmap
 
 Marque o status ao concluir cada fase.
