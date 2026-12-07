@@ -279,3 +279,14 @@ test('NFS-e Nacional: ME/EPP manda o percentual do Simples, não o indicador', (
   assert.equal(normal.indicador_total_tributacao, 0);
   assert.equal(normal.percentual_total_tributos_simples_nacional, undefined);
 });
+
+test('NFS-e Nacional: emissão exige CPF/CNPJ válido do cliente (sem tomador a prefeitura não deixa cancelar)', () => {
+  for (const doc of [null, '', '123', '11.111.111/1111-11']) {
+    assert.throws(() => notas.exigirTomador({ nome: 'Consumidor', cpf_cnpj: doc }), (err) => {
+      assert.match(err.message, /CPF\/CNPJ/);
+      return err.statusCode === 422;
+    });
+  }
+  assert.doesNotThrow(() => notas.exigirTomador({ nome: 'X', cpf_cnpj: '123.456.789-09' }));
+  assert.doesNotThrow(() => notas.exigirTomador({ nome: 'X', cpf_cnpj: '02.130.104/0001-46' }));
+});
