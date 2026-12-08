@@ -100,10 +100,17 @@ test('NFS-e: desconto proporcional à mão de obra', () => {
   assert.deepEqual(notas.valoresServico({ ...osBase, pecas: [], desconto: 0 }), { servicos: 300, desconto: 0 });
 });
 
+test('NFS-e: competência não passa da emissão com a folga', () => {
+  const os = { ...osBase, fechada_em: '2026-11-03T03:01:00Z' }; // 00h01 em Brasília
+  const c = notas.montarNfse(os, { nome: 'X' }, fiscalBase, new Date('2026-11-03T03:02:00Z'));
+  assert.equal(c.data_emissao, '2026-11-02T23:57:00-03:00');
+  assert.equal(c.data_competencia, '2026-11-02');
+});
+
 test('NFS-e: corpo com prestador, tomador CPF, serviço e ISS', () => {
   const cliente = { nome: 'João', cpf_cnpj: '123.456.789-09', telefone: '+5551988887777', email: 'j@x.com' };
   const c = notas.montarNfse(osBase, cliente, fiscalBase, new Date('2026-11-03T13:00:00Z'));
-  assert.equal(c.data_emissao, '2026-11-03T10:00:00-03:00');
+  assert.equal(c.data_emissao, '2026-11-03T09:55:00-03:00'); // folga de 5 min pro relógio do emissor
   assert.equal(c.data_competencia, '2026-11-02'); // fechada 19h30 em Brasília
   assert.equal(c.cnpj_prestador, '02130104000146');
   assert.equal(c.inscricao_municipal_prestador, undefined); // CNC recusa IM sem cadastro complementar

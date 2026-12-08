@@ -36,6 +36,11 @@ function isoBrasilia(d = new Date()) {
   return `${new Date(d.getTime() - 3 * 3600 * 1000).toISOString().slice(0, 19)}-03:00`;
 }
 
+// Folga na emissão da NFS-e Nacional: o relógio do emissor às vezes está
+// atrasado e ele recusa a hora exata ("data de emissão da DPS não pode ser
+// posterior à data do seu processamento").
+const FOLGA_EMISSAO_MS = 5 * 60 * 1000;
+
 // Situação no Simples Nacional, como a NFS-e Nacional pede.
 const OPCAO_SIMPLES = {
   simples_nacional: 3, simples_excesso_sublimite: 3, mei: 2, regime_normal: 1,
@@ -112,9 +117,12 @@ function valoresServico(os) {
 /** Corpo do POST /v2/nfsen. Puro: recebe OS (com itens), cliente e config fiscal. */
 function montarNfse(os, cliente, f, agora = new Date()) {
   const { servicos, desconto } = valoresServico(os);
+  const emissao = new Date(agora.getTime() - FOLGA_EMISSAO_MS);
+  // A competência não pode passar da emissão (OS fechada logo após a meia-noite).
+  const fechada = os.fechada_em ? new Date(os.fechada_em) : emissao;
   return {
-    data_emissao: isoBrasilia(agora),
-    data_competencia: isoBrasilia(os.fechada_em ? new Date(os.fechada_em) : agora).slice(0, 10),
+    data_emissao: isoBrasilia(emissao),
+    data_competencia: isoBrasilia(fechada < emissao ? fechada : emissao).slice(0, 10),
     codigo_municipio_emissora: f.codigo_municipio,
     cnpj_prestador: f.cnpj,
     // Sem IM: o emissor nacional identifica pelo CNPJ e recusa a IM quando o
