@@ -1,6 +1,10 @@
 node_modules
 npm-debug.log
-.env
+.env*
 .git
 .gitignore
 *.md
+# Dados do servidor: montados por volume, nunca dentro da imagem
+anexos
+backups
+backup-*.sql*
