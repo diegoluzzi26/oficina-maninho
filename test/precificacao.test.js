@@ -108,6 +108,15 @@ test('admin salva a config e a OS lê as taxas; a outra oficina não vê', async
   assert.equal(b.data.configurada, false);
 });
 
+test('imposto vazio (null) continua null e cai no padrão de 8%', async () => {
+  const s = await ctx.api('/api/precificacao', {
+    method: 'PUT', token: ctx.tokenA, body: { ...CFG_API, imposto_pct: null },
+  });
+  assert.equal(s.status, 200, JSON.stringify(s.data));
+  assert.equal(s.data.config.imposto_pct, null);
+  assert.equal(s.data.resultado.imposto_pct, 8);
+});
+
 test('config inválida é recusada', async () => {
   const r = await ctx.api('/api/precificacao', {
     method: 'PUT', token: ctx.tokenA, body: { ...CFG_API, margem_pct: -5 },

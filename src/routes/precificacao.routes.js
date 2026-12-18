@@ -22,7 +22,7 @@ const body = z.object({
   semanas_mes: z.coerce.number().min(0).max(6),
   perda_pct: z.coerce.number().min(0).max(100),
   meses_media: z.coerce.number().int().min(1).max(24),
-  imposto_pct: z.union([z.coerce.number().min(0).max(50), z.null()]),
+  imposto_pct: z.union([z.null(), z.coerce.number().min(0).max(50)]),
   margem_pct: z.coerce.number().min(0).max(90),
   mult_diagnostico: z.coerce.number().min(1).max(5),
   arredondar: z.coerce.number().min(0).max(100),
