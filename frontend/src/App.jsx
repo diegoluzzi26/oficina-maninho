@@ -14,6 +14,7 @@ import Despesas from './pages/Despesas';
 import Fornecedores from './pages/Fornecedores';
 import Financeiro from './pages/Financeiro';
 import DRE from './pages/DRE';
+import Precificacao from './pages/Precificacao';
 import Agenda from './pages/Agenda';
 import Configuracoes from './pages/Configuracoes';
 import Pessoal from './pages/Pessoal';
@@ -59,6 +60,7 @@ export default function App() {
           <Route path="fornecedores" element={<Fornecedores />} />
           <Route path="financeiro" element={<Financeiro />} />
           <Route path="dre" element={<DRE />} />
+          <Route path="precificacao" element={<Precificacao />} />
           <Route path="retornos" element={<Navigate to="/followup?aba=revisoes" replace />} />
           <Route path="agenda" element={<Agenda />} />
           <Route path="servicos" element={<Servicos />} />

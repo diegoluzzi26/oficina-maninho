@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Calendar, ClipboardList, Users, Receipt, Truck,
   TrendingUp, Wallet, HardHat, RefreshCw, MessageCircle,
   Wrench, Settings, Menu, X, FileText, Building2, UserCog, BadgeCheck, Sparkles,
-  FileCheck,
+  FileCheck, Calculator,
 } from 'lucide-react';
 import { api, getUser, getToken, setSession, clearSession } from '../lib/api';
 import { temPermissao, MODULO_DA_ROTA } from '../lib/permissoes';
@@ -53,6 +53,7 @@ const MENU = [
   { para: '/fornecedores', texto: 'Fornecedores', Icone: Truck },
   { para: '/financeiro', texto: 'Financeiro', Icone: TrendingUp },
   { para: '/dre', texto: 'DRE', somenteAdmin: true, recurso: 'gestao', Icone: FileText },
+  { para: '/precificacao', texto: 'Precificação', somenteAdmin: true, Icone: Calculator },
   { para: '/pessoal', texto: 'Pessoal', somenteAdmin: true, Icone: Wallet },
   { para: '/funcionarios', texto: 'Funcionários', somenteAdmin: true, recurso: 'funcionarios', Icone: HardHat },
   { para: '/recorrentes', texto: 'Recorrentes', somenteAdmin: true, recurso: 'gestao', Icone: RefreshCw },

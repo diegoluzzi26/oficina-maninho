@@ -106,6 +106,11 @@ export const api = {
   faturamentoSemanal: (params) => request('/relatorios/faturamento/semanal', { params }),
   dre: (params) => request('/relatorios/dre', { params }),
 
+  // --- precificação: hora técnica e markup de peças ---
+  precificacao: () => request('/precificacao'),
+  salvarPrecificacao: (body) => request('/precificacao', { method: 'PUT', body }),
+  taxasPrecificacao: () => request('/precificacao/taxas'),
+
   clientes: (params) => request('/clientes', { params }),
   cliente: (id) => request(`/clientes/${id}`),
   criarCliente: (body) => request('/clientes', { method: 'POST', body }),

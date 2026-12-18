@@ -81,12 +81,24 @@ async function dadosDoSistema(meses) {
 /** Tela de precificação (admin): config + dados do sistema + resultado. */
 async function obter(oficinaId) {
   const cfg = lerConfig();
-  const [sistema, aliquota] = await Promise.all([
+  const [sistema, aliquota, func] = await Promise.all([
     dadosDoSistema(cfg.meses_media), aliquotaSimples(oficinaId),
+    // Salário levado ao mês: semanal × 4,33; quinzenal × 2.
+    db.query(`SELECT nome,
+                     round(salario_base * CASE periodicidade WHEN 'semanal' THEN 4.33
+                                                             WHEN 'quinzenal' THEN 2 ELSE 1 END, 2) AS salario_base
+                FROM funcionarios
+               WHERE ativo AND salario_base IS NOT NULL ORDER BY nome`),
   ]);
   return {
+    configurada: !!config.get(CHAVE),
     config: cfg,
-    sistema: { ...sistema, aliquota_simples: aliquota },
+    sistema: {
+      ...sistema,
+      aliquota_simples: aliquota,
+      // Ponto de partida da folha na primeira vez (o admin ajusta).
+      funcionarios: func.rows.map((f) => ({ nome: f.nome, valor: Number(f.salario_base) })),
+    },
     resultado: calc.calcular(cfg, { despesas: sistema.despesas, aliquota_simples: aliquota }),
   };
 }
