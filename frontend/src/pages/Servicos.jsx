@@ -4,6 +4,7 @@ import { brl } from '../lib/format';
 import { Skeleton, Alerta, Vazio, Modal, Campo, Spinner } from '../components/ui';
 import { ModalPeca, ModalParecidas, ModalNcmLote, ncmBR } from '../components/CatalogoPecas';
 import { ModalCategoriasServico } from '../components/CategoriasServico';
+import { PrecoSugeridoServico } from '../components/Precificar';
 
 /**
  * Catálogo (serviços + peças) numa mesma página, alternada por aba.
@@ -94,6 +95,8 @@ function FormServico({ aberto, onFechar, onSalvo }) {
               placeholder="6" />
           </Campo>
         </div>
+        <PrecoSugeridoServico minutos={form.tempo_estimado_min}
+          onUsar={(v) => setForm((f) => ({ ...f, valor_padrao: String(v) }))} />
 
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
           <button type="button" className="btn-ghost" onClick={onFechar}>Cancelar</button>
@@ -161,6 +164,9 @@ function LinhaServico({ servico, ehAdmin, onSalvo, onExcluido, onVirouPeca }) {
         {servico.descricao && (
           <p className="truncate text-[11px] text-slate-500">{servico.descricao}</p>
         )}
+        {modo === 'ver'
+          ? <PrecoSugeridoServico minutos={servico.tempo_estimado_min} />
+          : <PrecoSugeridoServico minutos={tempo} onUsar={(v) => setValor(String(v))} />}
         {erro && <p className="text-[11px] font-semibold text-rose-600">{erro}</p>}
       </div>
 

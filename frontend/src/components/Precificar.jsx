@@ -125,15 +125,33 @@ export function HorasMaoDeObra({ onUsar }) {
   );
 }
 
-/** Preço sugerido de um serviço do catálogo pelo tempo estimado. */
-export function PrecoSugeridoServico({ minutos }) {
+/**
+ * Preço sugerido de um serviço do catálogo pelo tempo estimado.
+ * Com `onUsar`, vira dois botões (geral / diagnóstico) que preenchem o valor.
+ */
+export function PrecoSugeridoServico({ minutos, onUsar }) {
   const t = useTaxas();
   const m = Number(minutos);
   if (!t || !(m > 0)) return null;
   const h = m / 60;
+  const geral = maoDeObra(h, t.hora_geral);
+  const diag = maoDeObra(h, t.hora_diagnostico);
+  if (onUsar) {
+    return (
+      <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+        Pela hora técnica:
+        {[['Geral', geral], ['Diagnóstico', diag]].map(([r, v]) => (
+          <button key={r} type="button" onClick={() => onUsar(v)}
+            className="rounded border border-ouro-300 bg-ouro-100 px-1.5 py-0.5 font-semibold text-ouro-700 hover:bg-ouro-200">
+            {r} {brl(v)}
+          </button>
+        ))}
+      </span>
+    );
+  }
   return (
     <span className="text-[11px] text-slate-400 tnum" title="Tempo estimado × hora técnica">
-      sugerido {brl(maoDeObra(h, t.hora_geral))} · diag. {brl(maoDeObra(h, t.hora_diagnostico))}
+      pela hora: {brl(geral)} · diag. {brl(diag)}
     </span>
   );
 }
