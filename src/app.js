@@ -110,6 +110,7 @@ app.use('/api/ia',           ...protegido, exigirRecurso('ia'), require('./route
 app.use('/api/fiscal',       ...protegido, exigirRecurso('fiscal'), require('./routes/fiscal.routes'));
 app.use('/api/notas-fiscais', ...protegido, exigirRecurso('fiscal'), require('./routes/notas.routes'));
 app.use('/api/config',       ...protegido, require('./routes/config.routes'));
+app.use('/api/precificacao', ...protegido, require('./routes/precificacao.routes'));
 // anexos.routes expõe /os/:id/anexos E /anexos/:id no mesmo router
 app.use('/api',              ...protegido, require('./routes/anexos.routes'));
 
