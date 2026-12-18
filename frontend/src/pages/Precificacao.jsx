@@ -3,6 +3,7 @@ import { Plus, Trash2, Users, Save } from 'lucide-react';
 import { api } from '../lib/api';
 import { brl } from '../lib/format';
 import { Skeleton, Alerta } from '../components/ui';
+import { recarregarTaxas } from '../components/Precificar';
 import { calcular, normalizar, precoPeca, markupPeca, impostoPct } from '../lib/precificacao';
 
 /**
@@ -112,7 +113,7 @@ export default function Precificacao() {
         pecas: { ...cfg.pecas, faixas: cfg.pecas.faixas.map((f) => ({ ate: Number(f.ate) || 0, pct: Number(f.pct) || 0 })) },
       };
       const d = await api.salvarPrecificacao(limpo);
-      setDados(d); setCfg(normalizar(d.config)); setSujo(false);
+      setDados(d); setCfg(normalizar(d.config)); setSujo(false); recarregarTaxas();
       setOk('Salvo. A OS e o catálogo já usam os novos valores.');
     } catch (e) { setErro(e.message); } finally { setSalvando(false); }
   }

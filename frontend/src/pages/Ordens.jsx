@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { api, getToken } from '../lib/api';
 import { DicaPecaParecida } from '../components/CatalogoPecas';
+import { HorasMaoDeObra, SugestaoPeca } from '../components/Precificar';
 import { brl, data, dataHora, telefone, STATUS, nomeMes,
   FORMAS_PAGAMENTO, rotuloForma, hojeISO } from '../lib/format';
 import { Badge, Skeleton, Alerta, Vazio, Modal, Campo, Spinner } from '../components/ui';
@@ -434,6 +435,7 @@ function NovaOS({ aberto, onFechar, onCriada }) {
                     placeholder="valor"
                     value={it.valor_unit}
                     onChange={(e) => setItens((v) => v.map((x, i) => (i === idx ? { ...x, valor_unit: e.target.value } : x)))} />
+                  <HorasMaoDeObra onUsar={(valor) => setItens((v) => v.map((x, i) => (i === idx ? { ...x, quantidade: 1, valor_unit: valor } : x)))} />
                   <button type="button" onClick={() => setItens((v) => v.filter((_, i) => i !== idx))}
                     className="px-1.5 text-slate-400 transition hover:text-rose-600" title="Remover">✕</button>
                 </div>
@@ -488,6 +490,8 @@ function NovaOS({ aberto, onFechar, onCriada }) {
                     title="Quanto a oficina pagou (unitário). Não aparece para o cliente."
                     value={p.custo_unit ?? ''}
                     onChange={(e) => setPecas((v) => v.map((x, i) => (i === idx ? { ...x, custo_unit: e.target.value } : x)))} />
+                  <SugestaoPeca custo={p.custo_unit} venda={p.valor_unit}
+                    onUsar={(preco) => setPecas((v) => v.map((x, i) => (i === idx ? { ...x, valor_unit: preco } : x)))} />
                   <button type="button" onClick={() => setPecas((v) => v.filter((_, i) => i !== idx))}
                     className="px-1.5 text-slate-400 transition hover:text-rose-600" title="Remover">✕</button>
                   <DicaPecaParecida nome={p.descricao} catalogo={pecasCatalogo}
@@ -1444,6 +1448,7 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
                             <input type="number" step="0.01" min="0" className="input w-24 py-1 text-xs tnum"
                               value={editandoItem.valor_unit}
                               onChange={(e) => setEditandoItem((v) => ({ ...v, valor_unit: e.target.value }))} />
+                            <HorasMaoDeObra onUsar={(valor) => setEditandoItem((v) => ({ ...v, quantidade: 1, valor_unit: String(valor) }))} />
                           </div>
                         </td>
                         <td className="w-auto py-2 pl-2 text-right" colSpan={2}>
@@ -1494,6 +1499,7 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
               <input type="number" step="0.01" min="0" className="input w-28 py-1.5 text-xs tnum"
                 value={novoSvc.valor_unit} placeholder="valor"
                 onChange={(e) => setNovoSvc((v) => ({ ...v, valor_unit: e.target.value }))} />
+              <HorasMaoDeObra onUsar={(valor) => setNovoSvc((v) => ({ ...v, quantidade: 1, valor_unit: String(valor) }))} />
               <button onClick={adicionarServico}
                 disabled={(!novoSvc.servico_id && !novoSvc.nome_servico) || carregando}
                 className="btn-primary px-3 py-1 text-xs">Adicionar</button>
@@ -1538,6 +1544,10 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
                               placeholder="custo" title="Quanto a oficina pagou (unitário)"
                               value={editandoItem.custo_unit}
                               onChange={(e) => setEditandoItem((v) => ({ ...v, custo_unit: e.target.value }))} />
+                          </div>
+                          <div className="mt-1 text-right">
+                            <SugestaoPeca custo={editandoItem.custo_unit} venda={editandoItem.valor_unit}
+                              onUsar={(preco) => setEditandoItem((v) => ({ ...v, valor_unit: String(preco) }))} />
                           </div>
                         </td>
                         <td className="w-auto py-2 pl-2 text-right" colSpan={2}>
@@ -1608,6 +1618,8 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
                 title="Quanto a oficina pagou (unitário). Não aparece para o cliente."
                 value={novaPeca.custo_unit}
                 onChange={(e) => setNovaPeca((v) => ({ ...v, custo_unit: e.target.value }))} />
+              <SugestaoPeca custo={novaPeca.custo_unit} venda={novaPeca.valor_unit}
+                onUsar={(preco) => setNovaPeca((v) => ({ ...v, valor_unit: String(preco) }))} />
               <button onClick={adicionarPeca}
                 disabled={!novaPeca.descricao || !novaPeca.valor_unit || carregando}
                 className="btn-primary px-3 py-1 text-xs">Adicionar</button>
