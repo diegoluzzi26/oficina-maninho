@@ -237,8 +237,9 @@ export const api = {
   criarChecklistOS: (osId) => request(`/os/${osId}/checklist`, { method: 'POST', body: {} }),
   atualizarItemChecklist: (osId, itemId, body) =>
     request(`/os/${osId}/checklist/itens/${itemId}`, { method: 'PATCH', body }),
-  atualizarObsChecklist: (osId, observacao_geral) =>
-    request(`/os/${osId}/checklist/observacao`, { method: 'PATCH', body: { observacao_geral } }),
+  atualizarCabecalhoChecklist: (osId, body) =>
+    request(`/os/${osId}/checklist/observacao`, { method: 'PATCH', body }),
+  lancarChecklistOS: (osId) => request(`/os/${osId}/checklist/lancar`, { method: 'POST', body: {} }),
   despesa: (id) => request(`/despesas/${id}`),
   criarDespesa: (body) => request('/despesas', { method: 'POST', body }),
   atualizarDespesa: (id, body) => request(`/despesas/${id}`, { method: 'PUT', body }),

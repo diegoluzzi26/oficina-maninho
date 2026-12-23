@@ -1717,17 +1717,14 @@ function DetalheOS({ os, onFechar, onMudou, onPagar, onExcluida }) {
           </div>
         )}
 
-        {/* Checklist de inspeção visual */}
+        {/* Checklist de revisão geral */}
         <details className="group rounded-md border border-slate-200 bg-slate-50/50">
           <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 rounded-md">
-            <span>Checklist de inspeção visual</span>
-            <span className="text-xs text-slate-500 group-open:hidden">
-              (27 itens em 4 seções)
-            </span>
+            <span>Checklist de revisão</span>
             <span className="ml-auto text-xs text-slate-400 group-open:rotate-180 transition">▼</span>
           </summary>
           <div className="border-t border-slate-200 p-3">
-            <ChecklistOS os={os} />
+            <ChecklistOS os={os} onMudou={onMudou} />
           </div>
         </details>
 

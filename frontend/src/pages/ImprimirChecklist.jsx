@@ -2,20 +2,45 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import CabecalhoImpressao from '../components/CabecalhoImpressao';
+import { CAMBIOS, CAMPOS, agrupar, rotuloEixo } from '../lib/checklist';
 import { dataHora, telefone } from '../lib/format';
 
-const SECOES = [
-  { chave: 'internos',   titulo: 'Internos' },
-  { chave: 'externos',   titulo: 'Externos' },
-  { chave: 'motor',      titulo: 'Compartimento do Motor' },
-  { chave: 'inferiores', titulo: 'Inferiores' },
-];
+/** Resposta no papel: quadradinho marcado ou vazio (dá pra preencher à mão). */
+function Opcao({ marcada, children }) {
+  return (
+    <span className={`mr-2 inline-flex items-center gap-1 whitespace-nowrap ${marcada ? 'font-bold text-slate-900' : 'text-slate-500'}`}>
+      <span className="inline-grid h-3 w-3 place-items-center border border-slate-500 text-[9px] leading-none">
+        {marcada ? '✕' : ''}
+      </span>
+      {children}
+    </span>
+  );
+}
 
-const ROTULO_ESTADO = {
-  ok:       { texto: 'OK',       classe: 'bg-emerald-100 text-emerald-800 ring-emerald-300' },
-  atencao:  { texto: 'Atenção',  classe: 'bg-ouro-100 text-ouro-800 ring-ouro-300' },
-  problema: { texto: 'Problema', classe: 'bg-rose-100 text-rose-800 ring-rose-300' },
-};
+function LinhaPapel({ linha }) {
+  return (
+    <div className="text-[10.5px] leading-[1.5]">
+      {linha.eixo && <span className="inline-block w-10 text-slate-600">{rotuloEixo(linha.eixo)}</span>}
+      {linha.opcoes.map((o) => (
+        <Opcao key={o.valor} marcada={linha.estado === o.valor}>{o.texto}</Opcao>
+      ))}
+      {linha.campos.filter((c) => c !== 'cambio').map((c) => (
+        <span key={c} className="mr-2 whitespace-nowrap text-slate-600">
+          {CAMPOS[c].rotulo}: {linha.detalhes[c]
+            ? <b className="text-slate-900">{linha.detalhes[c]}</b> : '________'}
+        </span>
+      ))}
+      {linha.campos.includes('cambio') && (
+        <div>
+          {CAMBIOS.map((c) => (
+            <Opcao key={c.valor} marcada={linha.detalhes.cambio === c.valor}>{c.texto}</Opcao>
+          ))}
+        </div>
+      )}
+      {linha.observacao && <p className="text-slate-700">Obs.: {linha.observacao}</p>}
+    </div>
+  );
+}
 
 export default function ImprimirChecklist() {
   const { id } = useParams();
@@ -92,50 +117,43 @@ export default function ImprimirChecklist() {
         </div>
       ) : (
         <>
-          {SECOES.map(({ chave, titulo }) => {
-            const itens = checklist.itens.filter((i) => i.secao === chave);
-            if (itens.length === 0) return null;
-            return (
-              <div key={chave} className="mb-4 break-inside-avoid">
-                <p className="mb-1 border-b-2 border-slate-800 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
-                  {titulo}
-                </p>
-                <table className="w-full text-sm">
-                  <tbody>
-                    {itens.map((it) => {
-                      const est = it.estado ? ROTULO_ESTADO[it.estado] : null;
-                      return (
-                        <tr key={it.id} className="border-b border-slate-100">
-                          <td className="w-8 py-1.5 text-center">
-                            <span className="inline-grid h-4 w-4 place-items-center rounded-sm border border-slate-400 text-[10px]">
-                              {est ? '✓' : ''}
-                            </span>
-                          </td>
-                          <td className="py-1.5">{it.nome}</td>
-                          <td className="w-24 py-1.5 text-right">
-                            {est ? (
-                              <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${est.classe}`}>
-                                {est.texto}
-                              </span>
-                            ) : (
-                              <span className="text-[10px] text-slate-400">—</span>
-                            )}
-                          </td>
-                          <td className="w-64 py-1.5 pl-2 text-xs text-slate-600">
-                            {it.observacao || ''}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+          {checklist.modelo === 'revisao' && (
+            <p className="mb-4 text-sm">
+              <span className="text-slate-500">Técnico: </span>
+              <b>{checklist.tecnico || '______________________________'}</b>
+            </p>
+          )}
+
+          {agrupar(checklist).map((s) => (
+            <div key={s.chave} className="mb-4">
+              <p className="mb-1.5 break-after-avoid border-b-2 border-slate-800 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
+                {s.titulo} <span className="font-normal text-slate-500">· {s.total} itens</span>
+              </p>
+              <div className="columns-2 gap-6">
+                {s.grupos.map((g) => (
+                  <div key={g.numero} className="break-inside-avoid border-b border-slate-100 py-1">
+                    <p className="text-[11.5px] font-semibold">{g.numero}. {g.nome}</p>
+                    {g.linhas.map((l) => <LinhaPapel key={l.id} linha={l} />)}
+                  </div>
+                ))}
               </div>
-            );
-          })}
+            </div>
+          ))}
+
+          {checklist.modelo === 'revisao' && (
+            <div className="mt-6 break-inside-avoid">
+              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                DTCs presentes (códigos)
+              </p>
+              <div className="min-h-[44px] whitespace-pre-wrap rounded border border-slate-300 p-3 font-mono text-sm text-slate-700">
+                {checklist.dtcs}
+              </div>
+            </div>
+          )}
 
           <div className="mt-6 break-inside-avoid">
             <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-              Observação geral
+              Observações gerais
             </p>
             <div className="min-h-[70px] whitespace-pre-wrap rounded border border-slate-300 p-3 text-sm text-slate-700">
               {checklist.observacao_geral || <span className="text-slate-400">—</span>}
